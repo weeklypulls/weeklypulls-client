@@ -2,6 +2,8 @@
 
 _Last updated: November 28, 2026_
 
+Adapted from the [Basecamp open-source policies](https://github.com/basecamp/policies) by 37signals, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed to fit WeeklyPulls.
+
 From everyone at WeeklyPulls, thank you for using our products! Because we don’t know every one of our customers personally, we have to put in place some Terms of Service to help keep the ship afloat.
 
 When we say “Company”, “we”, “our”, or “us” in this document, we are referring to WeeklyPulls.
@@ -81,7 +83,3 @@ We mention liability throughout these Terms but to put it all in one section:
 In other words: choosing to use our Services does mean you are making a bet on us. If the bet does not work out, that’s on you, not us. If you choose to use our Services, thank you for betting on us.
 
 If you have a question about any of these Terms, please [contact our Support team](mailto:support@weeklypulls.com).
-
----
-
-Adapted from the [Basecamp open-source policies](https://github.com/basecamp/policies) / [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

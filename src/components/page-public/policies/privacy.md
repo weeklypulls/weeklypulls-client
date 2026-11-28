@@ -2,6 +2,8 @@
 
 _Last updated: November 28, 2026_
 
+Adapted from the [Basecamp open-source policies](https://github.com/basecamp/policies) by 37signals, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed to fit WeeklyPulls.
+
 The privacy of your data—and it is your data, not ours!—is a big deal to us. In this policy, we lay out: what data we collect and why; how your data is handled; and your rights with respect to your data. We promise we never sell your data: never have, never will.
 
 This policy is split into sections. For your convenience, links to each of those sections is as follows:
@@ -100,7 +102,3 @@ Our products and other web properties are operated in the United States. If you 
 We may update this policy as needed to comply with relevant regulations and reflect any new practices. Whenever we make a significant change to our policies, we will refresh the date at the top of this page and take any other appropriate steps to notify users.
 
 Have any questions, comments, or concerns about this privacy policy, your data, or your rights with respect to your information? Please get in touch by emailing us at [support@weeklypulls.com](mailto:support@weeklypulls.com) and we’ll be happy to try to answer them!
-
----
-
-Adapted from the [Basecamp open-source policies](https://github.com/basecamp/policies) / [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
