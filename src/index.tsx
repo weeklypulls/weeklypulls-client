@@ -3,7 +3,7 @@ import "./instrument";
 import * as Sentry from "@sentry/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { Result } from "antd";
+import { App as AntApp, Result } from "antd";
 import { isAxiosError } from "axios";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter as Router } from "react-router-dom";
@@ -57,9 +57,12 @@ if (container) {
     >
       <StoreContext.Provider value={store}>
         <QueryClientProvider client={queryClient}>
-          <Router>
-            <App />
-          </Router>
+          {/* antd's App provides themed message/notification hooks (App.useApp). */}
+          <AntApp>
+            <Router>
+              <App />
+            </Router>
+          </AntApp>
           {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
         </QueryClientProvider>
       </StoreContext.Provider>
