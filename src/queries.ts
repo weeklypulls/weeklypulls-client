@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { useContext } from "react";
 
 import type { IPull, IPullList, IIssue, IWeekDetail } from "./interfaces";
@@ -8,6 +10,14 @@ import { StoreContext } from "./storeContext";
 // Mapping old cache durations to staleTime (ms)
 const minutes = (m: number) => m * 60 * 1000;
 const weeks = (w: number) => w * 7 * 24 * 60 * 1000;
+
+// Adding, moving or removing a pull changes every list built from pulls:
+// the pulls table, the unread issues on Home, and the weekly views.
+function invalidatePullViews(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: ["pulls"] });
+  qc.invalidateQueries({ queryKey: ["unread-issues"] });
+  qc.invalidateQueries({ queryKey: ["week"] });
+}
 
 // Pull Lists
 export function usePullLists() {
@@ -77,9 +87,7 @@ export function useCreatePull() {
       const resp = await store.client.user.post("pulls/", data);
       return resp.data;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["pulls"] });
-    },
+    onSuccess: () => invalidatePullViews(qc),
   });
 }
 
@@ -272,7 +280,7 @@ export function useUpdatePull() {
     },
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["pull", vars.pullId] });
-      qc.invalidateQueries({ queryKey: ["pulls"] });
+      invalidatePullViews(qc);
     },
   });
 }
@@ -282,11 +290,20 @@ export function useDeletePull() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (pullId: string) => {
-      await store.client.user.delete(`pulls/${pullId}/`);
+      try {
+        await store.client.user.delete(`pulls/${pullId}/`);
+      } catch (err) {
+        // Already gone (deleted in another tab, or a repeated click): that's
+        // the outcome the user asked for, so don't report it as a failure.
+        if (!(isAxiosError(err) && err.response?.status === 404)) throw err;
+      }
       return pullId;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["pulls"] });
+    onSuccess: (pullId) => {
+      // The pull shows up on several pages; drop every cached view of it so
+      // none of them keep listing a series the user just removed.
+      qc.removeQueries({ queryKey: ["pull", pullId] });
+      invalidatePullViews(qc);
     },
   });
 }

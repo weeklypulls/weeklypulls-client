@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Result } from "antd";
+import { isAxiosError } from "axios";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter as Router } from "react-router-dom";
 
@@ -12,7 +13,19 @@ import createStore from "./store";
 import { StoreContext } from "./storeContext";
 
 // Central QueryClient instance; cacheTime approximates previous custom cache windows per query via staleTime options
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // A 4xx (not found, forbidden...) won't change on retry; retrying just
+      // keeps a spinner up for several seconds before the error shows.
+      retry: (failureCount, error) => {
+        const status = isAxiosError(error) ? error.response?.status : undefined;
+        if (status !== undefined && status >= 400 && status < 500) return false;
+        return failureCount < 3;
+      },
+    },
+  },
+});
 
 // After a deploy, an open tab can request page chunks that no longer exist.
 // Reload once to pick up the new build instead of showing an error.

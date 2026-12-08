@@ -1,7 +1,8 @@
-import { Modal, Select, Table, Spin, Empty, Button } from "antd";
+import { Alert, Modal, Popconfirm, Select, Table, Spin, Empty, Button } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
+import { apiErrorMessages } from "../../../apiErrors";
 import { IIssue, IPullList } from "../../../interfaces";
 import {
   usePull,
@@ -23,7 +24,7 @@ export default function PullsDetail() {
   const { pullId = "" } = useParams<{ pullId: string }>();
   const navigate = useNavigate();
 
-  const [isBusy, setIsBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isEditVisible, setIsEditVisible] = useState(false);
   const [editPullListId, setEditPullListId] = useState<number | undefined>(undefined);
   const pullQuery = usePull(pullId);
@@ -66,10 +67,18 @@ export default function PullsDetail() {
 
   const onDelete = useCallback(async () => {
     if (!pullId) return;
-    setIsBusy(true);
-    await deletePull.mutateAsync(pullId);
-    navigate(-1);
-    setIsBusy(false);
+    setDeleteError(null);
+    try {
+      await deletePull.mutateAsync(pullId);
+    } catch (err) {
+      setDeleteError(apiErrorMessages(err, "Couldn't remove this series.").join(" "));
+      return;
+    }
+    // Go back where the user came from; with no in-app history (a direct
+    // link or a new tab), going back would leave the app, so show the pulls.
+    const historyIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (historyIndex > 0) navigate(-1);
+    else navigate("/pulls", { replace: true });
   }, [deletePull, pullId, navigate]);
 
   const openEdit = useCallback((pullListId: number) => {
@@ -97,7 +106,7 @@ export default function PullsDetail() {
     markAllRead.mutate({ pullId: String(loadedPullId), issueIds: allIssueIds });
   }, [loadedPullId, isAllRead, markAllRead, allIssueIds]);
 
-  if (isBusy || pullQuery.isLoading || seriesQuery.isLoading) return <Spin size="large" />;
+  if (pullQuery.isLoading || seriesQuery.isLoading) return <Spin size="large" />;
   if (!pull) return <Empty description="Pull not found" />;
 
   return (
@@ -110,11 +119,26 @@ export default function PullsDetail() {
         >
           {isAllRead ? "All Read" : "Mark All Read"}
         </LoadingButton>
-        <LoadingButton danger onClick={onDelete}>
-          Delete
-        </LoadingButton>
+        <Popconfirm
+          title={`Remove ${series?.title || "this series"}?`}
+          description="It comes off your pull list, along with which issues you've read."
+          okText="Remove"
+          okButtonProps={{ danger: true }}
+          onConfirm={onDelete}
+        >
+          <Button danger>Delete</Button>
+        </Popconfirm>
         <Button onClick={() => openEdit(Number(pull?.pull_list_id))}>Edit</Button>
       </Title>
+
+      {deleteError && (
+        <Alert
+          type="error"
+          showIcon
+          title={deleteError}
+          closable={{ onClose: () => setDeleteError(null) }}
+        />
+      )}
 
       <Modal open={isEditVisible} title={series?.title || ""} onCancel={closeEdit} onOk={onEditOk}>
         <label htmlFor="edit-pull-list" style={{ display: "block", marginBottom: 4 }}>
