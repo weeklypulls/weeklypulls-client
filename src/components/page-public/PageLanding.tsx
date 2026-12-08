@@ -15,11 +15,11 @@ const features = [
   {
     icon: <CalendarOutlined />,
     title: "See each week's releases",
-    text: "New comics come out on Wednesdays. See which issues from your series are out this week, or any week.",
+    text: "New comics come out on Wednesdays. See which issues are out this week, or any week.",
   },
   {
     icon: <BookOutlined />,
-    title: "Keep track of what you've read",
+    title: "Track what you've read",
     text: "Mark issues read as you go, and get a list of everything you still haven't read.",
   },
 ];
