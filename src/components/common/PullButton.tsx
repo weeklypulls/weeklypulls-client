@@ -63,7 +63,9 @@ export default function PullButton({ issue, pull }: IProps) {
         </div>
       </Modal>
 
-      <Button onClick={open}>Pull</Button>
+      <Button type="primary" onClick={open}>
+        Pull
+      </Button>
     </span>
   );
 }

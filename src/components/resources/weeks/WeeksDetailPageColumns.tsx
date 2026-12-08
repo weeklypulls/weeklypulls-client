@@ -39,6 +39,12 @@ export default function buildWeeksColumns(
 ): ColumnsType<IIssue> {
   const cols: ColumnsType<IIssue> = [
     {
+      dataIndex: ["volume", "id"],
+      key: "series_id",
+      render: pullCell,
+      title: "Pull",
+    },
+    {
       dataIndex: ["images"],
       key: "images",
       render: coverCell,
@@ -49,12 +55,6 @@ export default function buildWeeksColumns(
       key: "title",
       render: pullLinkCell,
       title: "Title",
-    },
-    {
-      dataIndex: ["volume", "id"],
-      key: "series_id",
-      render: pullCell,
-      title: "Series",
     },
     {
       dataIndex: ["volume", "publisher", "name"],
