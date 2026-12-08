@@ -1,4 +1,5 @@
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Empty, Table } from "antd";
 import type { TableProps } from "antd";
 import { useMemo, useState } from "react";
@@ -6,7 +7,7 @@ import { useParams } from "react-router-dom";
 
 import buildWeeksColumns from "./WeeksDetailPageColumns";
 import { IIssue } from "../../../interfaces";
-import { useWeek } from "../../../queries";
+import { useWeek, WEEK_AUTO_FETCH_LIMIT } from "../../../queries";
 import utils from "../../../utils";
 import ButtonLink from "../../common/ButtonLink";
 import PageSpace from "../../common/PageSpace";
@@ -17,6 +18,11 @@ export default function WeeksDetailPage() {
   const weekId = params.weekId ?? "";
 
   const weekQuery = useWeek(weekId);
+  const queryClient = useQueryClient();
+  // useWeek keeps refetching an incomplete week up to a limit; until then the
+  // page is still loading even in the gaps between requests.
+  const isAutoFetching =
+    (queryClient.getQueryState(["week", weekId])?.dataUpdateCount ?? 0) < WEEK_AUTO_FETCH_LIMIT;
 
   // Persisted table state (sorter + filters)
   type StoredState = {
@@ -122,12 +128,12 @@ export default function WeeksDetailPage() {
         <Alert
           type="info"
           showIcon
-          title="Still fetching more issues for this week"
-          description={
-            weekQuery.data.priming.next_date
-              ? `Next date ${weekQuery.data.priming.next_date} (page ${weekQuery.data.priming.next_page ?? 1})`
-              : undefined
+          title={
+            weekQuery.isFetching || isAutoFetching
+              ? "Loading this week's issues from Comic Vine…"
+              : "Some of this week's issues haven't loaded yet"
           }
+          description={`${dataSource.length} ${dataSource.length === 1 ? "issue" : "issues"} so far.`}
           action={
             <Button
               type="primary"

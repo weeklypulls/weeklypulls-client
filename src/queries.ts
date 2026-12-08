@@ -309,6 +309,8 @@ export function useDeletePull() {
 }
 
 // Week detail
+export const WEEK_AUTO_FETCH_LIMIT = 20;
+
 export function useWeek(weekId: string | undefined) {
   const store = useContext<StoreApi>(StoreContext);
   return useQuery({
@@ -320,6 +322,15 @@ export function useWeek(weekId: string | undefined) {
     },
     enabled: !!weekId,
     staleTime: minutes(20),
+    // The server fetches a new week from ComicVine a batch per request and
+    // says when it isn't done; keep asking (one request at a time) until it
+    // is. The cap stops a ComicVine outage from looping forever; the page
+    // offers a manual "Fetch more" after that.
+    refetchInterval: (query) =>
+      query.state.data?.priming?.complete === false &&
+      query.state.dataUpdateCount < WEEK_AUTO_FETCH_LIMIT
+        ? 500
+        : false,
   });
 }
 
