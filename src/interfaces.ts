@@ -5,6 +5,8 @@ export interface IPull {
   series_id: string;
   series_title?: string;
   series_start_year?: number;
+  series_publisher?: string | null;
+  created_at?: string;
 }
 
 export interface IPullList {

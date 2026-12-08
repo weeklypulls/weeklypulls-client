@@ -27,6 +27,13 @@ const COLUMNS = [
     sorter: true,
   },
   {
+    dataIndex: "series_publisher",
+    key: "series_publisher",
+    render: (publisher: string | null | undefined) => publisher || "--",
+    title: "Publisher",
+    sorter: true,
+  },
+  {
     dataIndex: "pull_list_id",
     // Matches the backend's ordering_fields name (pull_list__title), since
     // pull_list_id itself isn't sortable - it's a join to PullList.title.
@@ -34,6 +41,16 @@ const COLUMNS = [
     render: pullListCell,
     title: "List",
     sorter: true,
+  },
+  {
+    dataIndex: "created_at",
+    key: "created_at",
+    // Local calendar date, matching the YYYY-MM-DD dates elsewhere.
+    render: (createdAt: string | undefined) =>
+      createdAt ? new Date(createdAt).toLocaleDateString("en-CA") : "--",
+    title: "Pulled",
+    sorter: true,
+    width: 110,
   },
 ];
 
