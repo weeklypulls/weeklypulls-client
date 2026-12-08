@@ -38,8 +38,8 @@ export default function WeeksDetailPage() {
     } catch {
       // ignore
     }
-    // First-time default: if user prefers Marvel, default to that filter
-    return { filters: { publisher: ["Marvel"] } };
+    // First visit: show every publisher. The filter choice is saved above.
+    return {};
   });
 
   const dataSource: IIssue[] = useMemo(() => {

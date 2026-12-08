@@ -1,45 +1,35 @@
 import { Tooltip } from "antd";
+import DOMPurify from "dompurify";
 import { Link } from "react-router-dom";
 
 import Images from "./Images";
 import type { IIssue } from "../../interfaces";
 
-// Minimal HTML sanitizer to reduce XSS risk. For robust sanitization, prefer DOMPurify.
-function sanitizeHtml(html: string): string {
-  if (!html) return html;
-  // Remove script/style tags and their content
-  let out = html.replace(/<\s*script[^>]*>[\s\S]*?<\s*\/\s*script>/gi, "");
-  out = out.replace(/<\s*style[^>]*>[\s\S]*?<\s*\/\s*style>/gi, "");
-  // Drop on* event handler attributes
-  out = out.replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, "");
-  out = out.replace(/\son[a-z]+\s*=\s*'[^']*'/gi, "");
-  out = out.replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, "");
-  // Neutralize javascript: URLs
-  out = out.replace(/(href|src)\s*=\s*"javascript:[^"]*"/gi, '$1="#"');
-  out = out.replace(/(href|src)\s*=\s*'javascript:[^']*'/gi, "$1='#'");
-  return out;
-}
-
 const COMICVINE_BASE = "https://comicvine.gamespot.com";
 
-function rewriteComicVineLinks(html: string, base = COMICVINE_BASE): string {
-  if (typeof document === "undefined" || !html) return html;
-  const container = document.createElement("div");
-  container.innerHTML = html;
-  container.querySelectorAll("a[href]").forEach((a) => {
-    const raw = a.getAttribute("href") || "";
-    const href = raw.trim();
+// ComicVine descriptions are user-edited HTML. DOMPurify strips anything
+// executable; then relative links are pointed at ComicVine and opened in a
+// new tab. Working on the sanitized fragment means the raw HTML is never
+// parsed into a live element.
+export function cleanComicVineHtml(html: string, base = COMICVINE_BASE): string {
+  if (!html) return html;
+  const fragment = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
+  // Null only where DOMPurify can't run (no DOM); show nothing rather than raw HTML.
+  if (!fragment) return "";
+  fragment.querySelectorAll("a[href]").forEach((a) => {
+    const href = (a.getAttribute("href") || "").trim();
     if (!href) return;
     const hasProtocol = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href);
     if (href.startsWith("//")) {
       a.setAttribute("href", "https:" + href);
     } else if (!hasProtocol && !href.startsWith("#")) {
-      const normalized = href.startsWith("/") ? base + href : base + "/" + href;
-      a.setAttribute("href", normalized);
+      a.setAttribute("href", href.startsWith("/") ? base + href : base + "/" + href);
     }
     a.setAttribute("target", "_blank");
     a.setAttribute("rel", "noopener noreferrer");
   });
+  const container = document.createElement("div");
+  container.appendChild(fragment);
   return container.innerHTML;
 }
 
@@ -81,7 +71,7 @@ export function renderTitleBlock(_text: unknown, issue: IIssue) {
 
   // Wrap with Popover when description HTML is available
   if (issue.description) {
-    const html = rewriteComicVineLinks(sanitizeHtml(issue.description));
+    const html = cleanComicVineHtml(issue.description);
     return <Tooltip title={<div dangerouslySetInnerHTML={{ __html: html }} />}>{linked}</Tooltip>;
   }
 

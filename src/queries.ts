@@ -92,62 +92,64 @@ export function useCreatePull() {
 }
 
 // Mutation to mark read/unread replicating store.mark logic (simplified to READ only for now)
+type IssuePage = { results?: IIssue[]; comics?: IIssue[] } | null | undefined;
+
+// Flip one issue's read flag inside a cached list of issues (Unread Issues
+// pages use `results`, weeks use `comics`).
+function withIssueRead(page: IssuePage, issueId: string, read: boolean): IssuePage {
+  if (!page) return page;
+  const flip = (issues?: IIssue[]) =>
+    issues?.map((i) => (i.id === issueId && i.pull ? { ...i, pull: { ...i.pull, read } } : i));
+  return {
+    ...page,
+    ...(page.results ? { results: flip(page.results) } : {}),
+    ...(page.comics ? { comics: flip(page.comics) } : {}),
+  };
+}
+
+// Mark one issue read or unread. The checkbox flips immediately; if the
+// request fails, every view goes back to what it showed before.
 export function useMarkIssue() {
   const queryClient = useQueryClient();
   const store = useContext<StoreApi>(StoreContext);
   return useMutation({
-    mutationFn: async ({
-      seriesId,
-      issueId,
-      actionKey,
-      pullId,
-    }: {
-      seriesId: string;
-      issueId: string;
-      actionKey: string; // "READ" | "UNREAD"
-      pullId?: string | number; // when available, prefer server shortcut for READ
-    }) => {
-      // Prefer dedicated endpoint when marking READ and pullId is known
-      if (actionKey === "READ" && pullId) {
-        await store.client.user.post(`pulls/${pullId}/mark_read/`, { issue_id: issueId });
-        return { seriesId, issueId, actionKey, pullId };
-      }
-      // Fallback to generic mark (supports READ and UNREAD)
-      await store.mark(seriesId, issueId, actionKey);
-      return { seriesId, issueId, actionKey, pullId };
+    mutationFn: async ({ pullId, issueId, read }: MarkIssueVars) => {
+      const action = read ? "mark_read" : "mark_unread";
+      await store.client.user.post(`pulls/${pullId}/${action}/`, { issue_id: issueId });
     },
-    onMutate: async (vars) => {
-      await queryClient.cancelQueries({ queryKey: ["pulls"] });
-      const previousPulls = queryClient.getQueryData<
-        Array<{
-          id: string | number;
-          series_id: string | number;
-          read: string[];
-        }>
-      >(["pulls"]);
-      if (previousPulls) {
-        const nextPulls = previousPulls.map((p) => {
-          if (String(p.series_id) !== String(vars.seriesId)) return p;
-          const set = new Set<string>(p.read || []);
-          if (vars.actionKey === "READ") set.add(vars.issueId);
-          if (vars.actionKey === "UNREAD") set.delete(vars.issueId);
-          return { ...p, read: Array.from(set) };
-        });
-        queryClient.setQueryData(["pulls"], nextPulls);
-      }
-      return { previousPulls };
+    onMutate: async ({ pullId, issueId, read }: MarkIssueVars) => {
+      const keys = [["pull", pullId], ["unread-issues"], ["week"]];
+      await Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+      const previous = keys.flatMap((queryKey) => queryClient.getQueriesData({ queryKey }));
+
+      queryClient.setQueryData<{ read?: Array<string | number> } | null>(
+        ["pull", pullId],
+        (pull) => {
+          if (!pull) return pull;
+          const others = (pull.read ?? []).filter((id) => String(id) !== issueId);
+          return { ...pull, read: read ? [...others, Number(issueId)] : others };
+        }
+      );
+      queryClient.setQueriesData<IssuePage>({ queryKey: ["unread-issues"] }, (page) =>
+        withIssueRead(page, issueId, read)
+      );
+      queryClient.setQueriesData<IssuePage>({ queryKey: ["week"] }, (page) =>
+        withIssueRead(page, issueId, read)
+      );
+      return { previous };
     },
     onError: (_err, _vars, ctx) => {
-      if (ctx?.previousPulls) {
-        queryClient.setQueryData(["pulls"], ctx.previousPulls);
-      }
+      ctx?.previous.forEach(([queryKey, data]) => queryClient.setQueryData(queryKey, data));
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["pulls"] });
+    onSettled: (_data, _err, { pullId }) => {
+      queryClient.invalidateQueries({ queryKey: ["pull", pullId] });
       queryClient.invalidateQueries({ queryKey: ["unread-issues"] });
+      queryClient.invalidateQueries({ queryKey: ["week"] });
     },
   });
 }
+
+type MarkIssueVars = { pullId: string; issueId: string; read: boolean };
 
 // Mark all issues in a pull as read (batch patch of read array)
 export function useMarkAllRead() {
@@ -160,43 +162,24 @@ export function useMarkAllRead() {
     },
     onMutate: async (vars) => {
       // Cancel relevant queries
-      await Promise.all([
-        qc.cancelQueries({ queryKey: ["pull", vars.pullId] }),
-        qc.cancelQueries({ queryKey: ["pulls"] }),
-      ]);
+      await qc.cancelQueries({ queryKey: ["pull", vars.pullId] });
       const previousPull = qc.getQueryData<{
         id: string | number;
         read: string[];
       } | null>(["pull", vars.pullId]);
-      const previousPulls = qc.getQueryData<
-        Array<{
-          id: string | number;
-          read: string[];
-        }>
-      >(["pulls"]);
       // Optimistically update single pull
       if (previousPull) {
         qc.setQueryData(["pull", vars.pullId], { ...previousPull, read: vars.issueIds });
       }
-      // Optimistically update pulls list
-      if (previousPulls) {
-        qc.setQueryData(
-          ["pulls"],
-          previousPulls.map((p) =>
-            String(p.id) === String(vars.pullId) ? { ...p, read: vars.issueIds } : p
-          )
-        );
-      }
-      return { previousPull, previousPulls };
+      return { previousPull };
     },
     onError: (_err, vars, ctx) => {
       if (ctx?.previousPull) qc.setQueryData(["pull", vars.pullId], ctx.previousPull);
-      if (ctx?.previousPulls) qc.setQueryData(["pulls"], ctx.previousPulls);
     },
     onSettled: (_data, _err, vars) => {
       qc.invalidateQueries({ queryKey: ["pull", vars.pullId] });
-      qc.invalidateQueries({ queryKey: ["pulls"] });
       qc.invalidateQueries({ queryKey: ["unread-issues"] });
+      qc.invalidateQueries({ queryKey: ["week"] });
     },
   });
 }
