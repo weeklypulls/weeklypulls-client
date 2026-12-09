@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useContext } from "react";
 
-import type { IPull, IPullList, IIssue, IWeekDetail } from "./interfaces";
+import type { IPull, IPullList, IIssue, ISeriesResult, IWeekDetail } from "./interfaces";
 import type { StoreApi } from "./store";
 import { StoreContext } from "./storeContext";
 
@@ -17,6 +17,8 @@ function invalidatePullViews(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ["pulls"] });
   qc.invalidateQueries({ queryKey: ["unread-issues"] });
   qc.invalidateQueries({ queryKey: ["week"] });
+  // Search results say whether each series is already pulled.
+  qc.invalidateQueries({ queryKey: ["series-search"] });
 }
 
 // Pull Lists
@@ -85,7 +87,7 @@ export function useCreatePull() {
   return useMutation({
     mutationFn: async (data: { pull_list_id: number; series_id: string | number }) => {
       const resp = await store.client.user.post("pulls/", data);
-      return resp.data;
+      return resp.data as IPull;
     },
     onSuccess: () => invalidatePullViews(qc),
   });
@@ -239,15 +241,7 @@ export function useSeriesSearch(params: SeriesSearchParams) {
       if (params.live) search.set("live", "true");
       const qs = search.toString();
       const resp = await store.client.user.get(`series/${qs ? `?${qs}` : ""}`);
-      return resp.data as {
-        results: Array<{
-          id: number;
-          name: string;
-          start_year?: number;
-          issue_count: number;
-          publisher?: { id: number; name: string } | null;
-        }>;
-      };
+      return resp.data as { results: ISeriesResult[] };
     },
     staleTime: minutes(10),
   });

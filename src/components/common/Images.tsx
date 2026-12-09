@@ -12,7 +12,7 @@ interface IProps {
 const COVER_WIDTH = 300;
 const COVER_HEIGHT = 450;
 
-function CoverPreview({ src }: { src: string }) {
+export function CoverPreview({ src }: { src: string }) {
   const [loaded, setLoaded] = useState(false);
   return (
     <div className="cover-preview" style={{ width: COVER_WIDTH, height: COVER_HEIGHT }}>

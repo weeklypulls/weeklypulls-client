@@ -9,6 +9,23 @@ export interface IPull {
   created_at?: string;
 }
 
+// A series (ComicVine volume) as returned by series search.
+export interface ISeriesResult {
+  id: number;
+  name: string;
+  start_year?: number | null;
+  issue_count: number;
+  publisher?: { id: number; name: string } | null;
+  summary?: string | null;
+  image_small_url?: string | null;
+  image_medium_url?: string | null;
+  site_url?: string | null;
+  first_issue?: { number?: string | null; name?: string | null } | null;
+  last_issue?: { number?: string | null; name?: string | null } | null;
+  latest_issue_date?: string | null; // newest issue we have stored
+  pull_id?: string | null; // set when the user already pulls this series
+}
+
 export interface IPullList {
   id: number;
   title: string;

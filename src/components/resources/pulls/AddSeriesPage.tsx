@@ -1,9 +1,12 @@
-import { Button, Form, Input, Select, Space, Table, Typography } from "antd";
+import { Button, Form, Input, Select, Table } from "antd";
+import type { TableProps } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import type { IPullList } from "../../../interfaces";
+import SeriesCover, { SeriesDetails } from "./SeriesResult";
+import type { IPullList, ISeriesResult } from "../../../interfaces";
 import { useSeriesSearch, useCreatePull, usePullLists, SeriesSearchParams } from "../../../queries";
+import ButtonLink from "../../common/ButtonLink";
 import PageSpace from "../../common/PageSpace";
 import Title from "../../common/Title";
 
@@ -29,68 +32,66 @@ export default function AddSeriesPage() {
       })),
     [pullListsQuery.data]
   );
-  const [selectedPullList, setSelectedPullList] = useState<number | undefined>(
-    pullListOptions[0]?.value
-  );
+  const [chosenPullList, setSelectedPullList] = useState<number | undefined>();
+  // Until one is chosen, use the first list. (Picking it as the initial
+  // state didn't work: the lists usually haven't loaded on first render.)
+  const selectedPullList = chosenPullList ?? pullListOptions[0]?.value;
 
-  interface SeriesRow {
-    id: number;
-    name: string;
-    start_year?: number;
-    issue_count: number;
-    publisher?: { id: number; name: string } | null;
-  }
+  const addingId = createPull.isPending ? createPull.variables?.series_id : undefined;
 
   const columns = useMemo(() => {
     return [
       {
-        title: "Name",
+        title: "Cover",
+        key: "cover",
+        width: 64,
+        render: (_: unknown, record: ISeriesResult) => <SeriesCover series={record} />,
+      },
+      {
+        title: "Series",
         dataIndex: "name",
         key: "name",
-        render: (_: unknown, record: SeriesRow) => (
-          <Space orientation="vertical" size={0} style={{ minWidth: 220 }}>
-            <span>{record.name}</span>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {record.start_year || "—"} • {record.publisher?.name || "Unknown Publisher"}
-            </Typography.Text>
-          </Space>
-        ),
-        sorter: (a: SeriesRow, b: SeriesRow) => a.name.localeCompare(b.name),
+        render: (_: unknown, record: ISeriesResult) => <SeriesDetails series={record} />,
+        sorter: (a: ISeriesResult, b: ISeriesResult) => a.name.localeCompare(b.name),
       },
       {
         title: "Issues",
         dataIndex: "issue_count",
         key: "issue_count",
-        width: 90,
-        sorter: (a: SeriesRow, b: SeriesRow) => a.issue_count - b.issue_count,
+        width: 80,
+        sorter: (a: ISeriesResult, b: ISeriesResult) => a.issue_count - b.issue_count,
       },
       {
-        title: "Action",
+        title: "",
         key: "action",
-        width: 120,
-        render: (_: unknown, record: SeriesRow) => (
-          <Button
-            size="small"
-            type="primary"
-            loading={createPull.isPending}
-            onClick={() => {
-              if (!selectedPullList) return;
-              createPull.mutate(
-                { pull_list_id: selectedPullList, series_id: record.id },
-                {
-                  onSuccess: () => {
-                    navigate("/pulls");
-                  },
-                }
-              );
-            }}
-          >
-            Add
-          </Button>
-        ),
+        width: 110,
+        render: (_: unknown, record: ISeriesResult) =>
+          record.pull_id ? (
+            <ButtonLink size="small" to={`/pulls/${record.pull_id}`}>
+              Pulled
+            </ButtonLink>
+          ) : (
+            <Button
+              size="small"
+              type="primary"
+              loading={addingId === record.id}
+              disabled={createPull.isPending && addingId !== record.id}
+              onClick={() => {
+                if (!selectedPullList) return;
+                createPull.mutate(
+                  { pull_list_id: selectedPullList, series_id: record.id },
+                  // Straight to the new pull: its issues are loaded when it's
+                  // created, so there's something to see there.
+                  { onSuccess: (pull) => navigate(`/pulls/${pull.id}`) }
+                );
+              }}
+            >
+              {addingId === record.id ? "Adding…" : "Add"}
+            </Button>
+          ),
       },
-    ] as import("antd").TableProps<SeriesRow>["columns"];
-  }, [createPull, selectedPullList, navigate]);
+    ] as TableProps<ISeriesResult>["columns"];
+  }, [addingId, createPull, selectedPullList, navigate]);
 
   const [form] = Form.useForm<SearchFormValues>();
 
@@ -158,10 +159,10 @@ export default function AddSeriesPage() {
         </Form.Item>
       </Form>
 
-      <Table<SeriesRow>
+      <Table<ISeriesResult>
         rowKey="id"
         columns={columns}
-        dataSource={(searchQuery.data?.results || []) as SeriesRow[]}
+        dataSource={(searchQuery.data?.results || []) as ISeriesResult[]}
         loading={searchQuery.isLoading}
         pagination={false}
         size="small"
